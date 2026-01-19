@@ -5,13 +5,14 @@ import time
 import logging
 from typing import Optional
 from urllib.parse import urlparse
-from models import VideoResult
+from concurrent.futures import ThreadPoolExecutor
 import request as http_req
 import requests as http_client
 from pharse.douyin import DouyinProcessor
 from pharse.xhs import XHSExtractor
 from pharse.kuaishou import extract as ks_extract
 from pharse.bilibili import extract as bili_extract
+from dingtalk import send_text as ding_send
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _ENV_FILE = os.path.join(_BASE_DIR, ".env")
@@ -27,6 +28,7 @@ if os.path.exists(_ENV_FILE):
 QUEUE_URL = os.getenv("QUEUE_URL")
 QUEUE_NAME = os.getenv("QUEUE_NAME")
 WORKER_NUM = int(os.getenv("WORKER_NUM"))
+CALLBACK_URL = os.getenv("EXTRA_CALLBACK_URL", "http://localhost:8080/queue/callback/extra")
 logger = logging.getLogger(__name__)
 
 def extract_url(text: str) -> Optional[str]:
@@ -100,6 +102,24 @@ def fetch_tasks_from_queue():
     return []
 
 
+def send_callback(task_id, raw_url, result, error: Optional[str]):
+    payload = {
+        "taskId": task_id,
+        "rawUrl": raw_url,
+        "url": result.get("url") if result else None,
+        "title": result.get("title") if result else None,
+        "topic": result.get("topic") if result else None,
+        "videoId": str(result.get("videoId")) if result and result.get("videoId") is not None else None,
+        "source": result.get("resource") if result else None,
+        "error": error,
+    }
+    try:
+        resp = http_client.post(CALLBACK_URL, json=payload, timeout=10)
+        resp.raise_for_status()
+    except Exception as e:
+        logger.error(f"callback for task {task_id} failed: {e}")
+
+
 def handle_task(task):
     link = task.get("link") or ""
     task_id = task.get("taskId")
@@ -108,8 +128,15 @@ def handle_task(task):
     try:
         result = parse_input_text(link)
         logger.info(f"task {task_id} parsed: {result}")
+        raw_url = result.get("rawUrl") if isinstance(result, dict) else None
+        if not raw_url:
+            raw_url = link
+        send_callback(task_id, raw_url, result, None)
     except Exception as exc:
         logger.error(f"task {task_id} error: {exc}")
+        send_callback(task_id, link, None, str(exc))
+        if not isinstance(exc, ValueError):
+            ding_send(f"Extra-Link 未知错误 taskId={task_id} link={link} error={exc}")
 
 
 def run_queue_worker():
