@@ -1,0 +1,24 @@
+# Extra-Link 核心依赖
+# 视频解析服务基础框架
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+
+# HTTP 请求库
+requests>=2.28.0
+aiohttp>=3.8.0
+
+# 数据验证
+pydantic>=2.0.0
+
+# 可选依赖（按需安装）
+# 音视频处理
+# ffmpeg-python>=0.2.0
+
+# 进度条显示
+# tqdm>=4.65.0
+
+# 阿里云百炼 API（语音转文字）
+# dashscope>=1.14.0
+
+# MCP 服务器支持
+# mcp>=1.0.0

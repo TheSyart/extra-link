@@ -9,26 +9,231 @@
 - **元数据提取**：返回视频标题、话题标签、视频 ID、无水印直链等信息。
 - **文本识别**：支持直接输入包含链接的混合文本，自动提取 URL。
 
+## 环境要求
+
+- **Python**: 3.9 或更高版本
+- **操作系统**: Linux / macOS / Windows
+
 ## 快速开始
 
-### 1. 安装依赖
-
-确保已安装 Python 3.9+，然后运行：
+### 方式一：使用 venv（Python 内置，推荐）
 
 ```bash
+# 1. 克隆项目
+git clone <repository-url>
+cd Extra-Link
+
+# 2. 创建虚拟环境
+python -m venv .venv
+
+# 3. 激活虚拟环境
+# Linux/macOS
+source .venv/bin/activate
+
+# Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+
+# Windows (CMD)
+.\.venv\Scripts\activate.bat
+
+# 4. 安装依赖
 pip install -r requirements.txt
-# 或者手动安装核心依赖
-pip install fastapi uvicorn requests aiohttp pydantic
-```
 
-### 2. 启动服务
-
-```bash
+# 5. 启动服务
 uvicorn server:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-服务默认运行在 `http://127.0.0.1:8000`。
+### 方式二：使用 virtualenv
+
+```bash
+# 1. 安装 virtualenv（如果未安装）
+pip install virtualenv
+
+# 2. 克隆项目
+git clone <repository-url>
+cd Extra-Link
+
+# 3. 创建虚拟环境
+virtualenv .venv
+
+# 4. 激活虚拟环境
+# Linux/macOS
+source .venv/bin/activate
+
+# Windows
+.\.venv\Scripts\activate
+
+# 5. 安装依赖
+pip install -r requirements.txt
+
+# 6. 启动服务
+uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 方式三：使用 pipenv
+
+```bash
+# 1. 安装 pipenv
+pip install pipenv
+
+# 2. 克隆项目
+git clone <repository-url>
+cd Extra-Link
+
+# 3. 安装依赖（自动创建虚拟环境）
+pipenv install
+
+# 4. 激活虚拟环境
+pipenv shell
+
+# 5. 启动服务
+uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 方式四：使用 Poetry
+
+```bash
+# 1. 安装 poetry
+# macOS/Linux
+curl -sSL https://install.python-poetry.org | python3 -
+
+# Windows (PowerShell)
+(Invoke-WebRequest -Uri https://install.python-poetry.org -UseBasicParsing).Content | py -
+
+# 2. 克隆项目
+git clone <repository-url>
+cd Extra-Link
+
+# 3. 初始化并安装依赖
+poetry init --no-interaction --name extra-link --python "^3.9"
+poetry add fastapi "uvicorn[standard]" requests aiohttp pydantic
+
+# 4. 激活虚拟环境
+poetry shell
+
+# 5. 启动服务
+uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 方式五：使用 conda
+
+```bash
+# 1. 克隆项目
+git clone <repository-url>
+cd Extra-Link
+
+# 2. 创建 conda 环境
+conda create -n extra-link python=3.9
+
+# 3. 激活环境
+conda activate extra-link
+
+# 4. 安装依赖
+pip install -r requirements.txt
+
+# 5. 启动服务
+uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 配置环境变量（可选）
+
+创建 `.env` 文件用于配置可选功能：
+
+```bash
+# 钉钉通知配置（可选）
+DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=xxx
+DINGTALK_KEYWORD=关键词
+DINGTALK_PROJECT=extra-link
+
+# 队列模式配置（可选，用于后台任务处理）
+QUEUE_URL=http://your-queue-service
+QUEUE_NAME=video-parse
+WORKER_NUM=4
+EXTRA_CALLBACK_URL=http://your-callback-url
+
+# B站高清晰度视频（可选）
+SESSDATA=your_bilibili_sessdata
+```
+
+### 启动服务
+
+**API 服务模式**（推荐用于开发测试）：
+
+```bash
+# 开发模式（带热重载）
+uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+
+# 生产模式
+uvicorn server:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+**队列工作模式**（用于后台异步处理）：
+
+```bash
+python server.py
+```
+
+服务默认运行在 `http://127.0.0.1:8000`
 API 文档地址：`http://127.0.0.1:8000/docs`
+
+### 方式六：使用 Docker（推荐生产环境）
+
+#### 1. 构建镜像
+
+```bash
+docker build -t extra-link:latest .
+```
+
+#### 2. 运行容器
+
+```bash
+docker run -d \
+  --name extra-link \
+  -p 8000:8000 \
+  --env-file .env \
+  extra-link:latest
+```
+
+## 依赖说明
+
+### 核心依赖
+
+| 包名 | 用途 |
+| :--- | :--- |
+| `fastapi` | Web 框架，构建 REST API |
+| `uvicorn` | ASGI 服务器 |
+| `requests` | 同步 HTTP 请求 |
+| `aiohttp` | 异步 HTTP 请求 |
+| `pydantic` | 数据验证与模型定义 |
+
+### 可选依赖
+
+| 包名 | 用途 | 安装命令 |
+| :--- | :--- | :--- |
+| `ffmpeg-python` | 音视频处理（音频提取） | `pip install ffmpeg-python` |
+| `tqdm` | 进度条显示 | `pip install tqdm` |
+| `dashscope` | 阿里云百炼语音识别 | `pip install dashscope` |
+| `mcp` | MCP 服务器支持 | `pip install mcp` |
+
+## 项目结构
+
+```
+Extra-Link/
+├── server.py           # 主服务入口
+├── models.py           # 数据模型定义
+├── request.py          # HTTP 请求封装
+├── dingtalk.py         # 钉钉通知模块
+├── requirements.txt    # 依赖清单
+├── .env                # 环境变量配置（需自行创建）
+├── pharse/             # 平台解析器
+│   ├── __init__.py
+│   ├── douyin.py       # 抖音解析器
+│   ├── bilibili.py     # B站解析器
+│   ├── kuaishou.py     # 快手解析器
+│   └── xhs.py          # 小红书解析器
+└── tests/              # 测试用例
+    └── test_xhs.py
+```
 
 ## API 接口文档
 
@@ -92,6 +297,53 @@ API 文档地址：`http://127.0.0.1:8000/docs`
 | `DISPATCH_ERROR` | 500 | `解析调度失败` | 服务器内部错误，无法分发请求到对应的解析器。 |
 | `HTTP_ERROR` | Varies | *(具体错误信息)* | 解析过程中发生的网络请求错误或其他异常。 |
 
----
+## 开发指南
 
-## 目录结构
+### 运行测试
+
+```bash
+# 运行所有测试
+python -m pytest tests/
+
+# 运行单个测试文件
+python -m pytest tests/test_xhs.py -v
+```
+
+### 命令行工具
+
+各平台解析器支持命令行直接调用：
+
+```bash
+# 抖音解析
+python pharse/douyin.py --url "https://v.douyin.com/xxx"
+
+# B站解析
+python pharse/bilibili.py --url "https://www.bilibili.com/video/BVxxx"
+
+# 快手解析
+python pharse/kuaishou.py --url "https://v.kuaishou.com/xxx"
+
+# 小红书解析
+python pharse/xhs.py --url "https://www.xiaohongshu.com/explore/xxx"
+```
+
+## 常见问题
+
+### 1. 视频链接无法解析？
+
+- 确认链接来自支持的平台
+- 部分视频可能因隐私设置无法解析
+- 尝试使用完整的分享文本而非短链接
+
+### 2. B站视频画质低？
+
+- 在 `.env` 中配置 `SESSDATA` 以获取更高画质
+- SESSDATA 可从浏览器 Cookie 中获取
+
+### 3. 如何获取无水印视频？
+
+本服务返回的视频直链均为无水印版本，可直接下载使用。
+
+## License
+
+MIT License

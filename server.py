@@ -8,11 +8,35 @@ from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor
 import request as http_req
 import requests as http_client
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 from pharse.douyin import DouyinProcessor
 from pharse.xhs import XHSExtractor
 from pharse.kuaishou import extract as ks_extract
 from pharse.bilibili import extract as bili_extract
 from dingtalk import send_text as ding_send
+
+# FastAPI 应用实例
+app = FastAPI(
+    title="Extra-Link API",
+    description="统一视频链接解析服务，支持抖音、快手、小红书、B站",
+    version="2.0.0",
+)
+
+
+class ParseRequest(BaseModel):
+    """解析请求模型"""
+    input: str
+
+
+class ParseResponse(BaseModel):
+    """解析响应模型"""
+    title: str
+    topic: str
+    videoId: str | int
+    url: str
+    rawUrl: str
+    resource: str
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _ENV_FILE = os.path.join(_BASE_DIR, ".env")
@@ -28,8 +52,15 @@ if os.path.exists(_ENV_FILE):
 QUEUE_URL = os.getenv("QUEUE_URL")
 QUEUE_NAME = os.getenv("QUEUE_NAME")
 WORKER_NUM = int(os.getenv("WORKER_NUM"))
-CALLBACK_URL = os.getenv("EXTRA_CALLBACK_URL", "http://localhost:8080/queue/callback/extra")
+CALLBACK_URL = os.getenv("EXTRA_CALLBACK_URL")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
 logger = logging.getLogger(__name__)
+
 
 def extract_url(text: str) -> Optional[str]:
     m = re.search(r"https?://[^\s]+", text)
@@ -85,11 +116,36 @@ def parse_input_text(text: str):
     raise RuntimeError("解析调度失败")
 
 
+@app.post("/api/parse", response_model=ParseResponse)
+async def api_parse(req: ParseRequest):
+    """
+    解析视频链接
+
+    接受包含视频链接的文本，识别平台并返回视频详情。
+    支持平台：抖音、快手、小红书、B站
+    """
+    try:
+        result = parse_input_text(req.input)
+        return ParseResponse(**result)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        logger.error(f"parse error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/")
+async def root():
+    """健康检查"""
+    return {"status": "ok", "service": "extra-link"}
+
+
 def fetch_tasks_from_queue():
     try:
-        resp = http_client.post(QUEUE_URL, json={"queueName": QUEUE_NAME}, timeout=10)
+        resp = http_client.get(QUEUE_URL, params={"queueName": QUEUE_NAME}, timeout=10)
         resp.raise_for_status()
         data = resp.json()
+        print(data)
     except Exception as e:
         logger.error(f"fetch_tasks_from_queue error: {e}")
         return []
