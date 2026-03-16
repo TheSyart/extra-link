@@ -51,7 +51,7 @@ if os.path.exists(_ENV_FILE):
 
 QUEUE_URL = os.getenv("QUEUE_URL")
 QUEUE_NAME = os.getenv("QUEUE_NAME")
-WORKER_NUM = int(os.getenv("WORKER_NUM"))
+WORKER_NUM = int(os.getenv("WORKER_NUM", "4"))
 CALLBACK_URL = os.getenv("EXTRA_CALLBACK_URL")
 
 logging.basicConfig(
@@ -138,6 +138,103 @@ async def api_parse(req: ParseRequest):
 async def root():
     """健康检查"""
     return {"status": "ok", "service": "extra-link"}
+
+
+# ============ 单平台单独调用接口 ============
+
+@app.get("/api/douyin", response_model=ParseResponse)
+async def parse_douyin(url: str):
+    """
+    抖音视频解析
+
+    - **url**: 抖音分享链接或视频链接
+    """
+    try:
+        processor = DouyinProcessor(api_key="")
+        r = processor.parse_share_url_result(url)
+        final_url = r.url
+        try:
+            final_url = http_req.resolve_url(
+                r.url,
+                headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15"}
+            )
+        except Exception:
+            pass
+        return ParseResponse(
+            title=r.title.replace("\n", "").replace(r.topic, "").strip(),
+            topic=r.topic,
+            videoId=r.videoId,
+            url=final_url,
+            rawUrl=url,
+            resource="douyin"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/bilibili", response_model=ParseResponse)
+async def parse_bilibili(url: str, p: int = 1):
+    """
+    B站视频解析
+
+    - **url**: B站视频链接或 BV 号
+    - **p**: 分 P 序号，默认 1
+    """
+    try:
+        r = await bili_extract(url=url, bv=None, p=p)
+        return ParseResponse(
+            title=r.title.replace("\n", "").replace(r.topic, "").strip(),
+            topic=r.topic,
+            videoId=r.videoId,
+            url=r.url,
+            rawUrl=url,
+            resource="bilibili"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/kuaishou", response_model=ParseResponse)
+async def parse_kuaishou(url: str):
+    """
+    快手视频解析
+
+    - **url**: 快手分享链接
+    """
+    try:
+        r = ks_extract(url)
+        return ParseResponse(
+            title=r.title.replace("\n", "").replace(r.topic, "").strip(),
+            topic=r.topic,
+            videoId=r.videoId,
+            url=r.url,
+            rawUrl=url,
+            resource="kuaishou"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/xhs", response_model=ParseResponse)
+async def parse_xhs(url: str):
+    """
+    小红书视频解析
+
+    - **url**: 小红书笔记链接
+    """
+    try:
+        extractor = XHSExtractor()
+        r = extractor.extract(url)
+        return ParseResponse(
+            title=r.title.replace("\n", "").replace(r.topic, "").strip(),
+            topic=r.topic,
+            videoId=r.videoId,
+            url=r.url,
+            rawUrl=url,
+            resource="xhs"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 def fetch_tasks_from_queue():
