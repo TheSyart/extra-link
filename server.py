@@ -3,7 +3,7 @@ import re
 import asyncio
 import time
 import logging
-from typing import Optional
+from typing import Optional, Union
 from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor
 import request as http_req
@@ -33,7 +33,7 @@ class ParseResponse(BaseModel):
     """解析响应模型"""
     title: str
     topic: str
-    videoId: str | int
+    videoId: Union[str, int]
     url: str
     rawUrl: str
     resource: str
