@@ -78,7 +78,7 @@ def detect_platform(url: str) -> Optional[str]:
         return "xhs"
     return None
 
-def parse_input_text(text: str):
+async def parse_input_text(text: str):
     url = extract_url(text)
     if not url:
         raise ValueError("未检测到链接")
@@ -111,7 +111,7 @@ def parse_input_text(text: str):
         r = ks_extract(url)
         return {"title": r.title.replace("\n", "").replace(r.topic, "").strip(), "topic": r.topic, "videoId": r.videoId, "url": r.url, "rawUrl": url, "resource": platform}
     if platform == "bilibili":
-        r = asyncio.run(bili_extract(url=url, bv=None, p=1))
+        r = await bili_extract(url=url, bv=None, p=1)
         return {"title": r.title.replace("\n", "").replace(r.topic, "").strip(), "topic": r.topic, "videoId": r.videoId, "url": r.url, "rawUrl": url, "resource": platform}
     raise RuntimeError("解析调度失败")
 
@@ -125,7 +125,7 @@ async def api_parse(req: ParseRequest):
     支持平台：抖音、快手、小红书、B站
     """
     try:
-        result = parse_input_text(req.input)
+        result = await parse_input_text(req.input)
         return ParseResponse(**result)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
@@ -279,7 +279,7 @@ def handle_task(task):
     if not link:
         return
     try:
-        result = parse_input_text(link)
+        result = asyncio.run(parse_input_text(link))
         logger.info(f"task {task_id} parsed: {result}")
         raw_url = result.get("rawUrl") if isinstance(result, dict) else None
         if not raw_url:
