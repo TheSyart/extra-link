@@ -1,3 +1,12 @@
+---
+title: README
+status: idea
+week: extra-link
+kind: talk
+created: '2026-04-27'
+updated: '2026-04-27'
+---
+
 # Unified Link Parsing Service (Extra-Link)
 
 一个统一的视频链接解析服务，支持从文本中自动提取并解析 **抖音 (Douyin)**、**快手 (Kuaishou)**、**小红书 (Xiaohongshu)** 和 **哔哩哔哩 (Bilibili)** 的视频直链及元数据。
