@@ -44,12 +44,11 @@ class XHSExtractor:
         r"window\.__INITIAL_STATE__\s*=\s*(\{.*?\})\s*;?\s*<\/script>",
         re.DOTALL,
     )
-    NOTE_ID_REGEX = re.compile(r"/explore/([^?]+)")
+    NOTE_ID_REGEX = re.compile(r"/(?:explore|discovery/item)/([^?]+)")
 
     def extract_note_id(self, url: str) -> str:
         """
-        从 explore 页面链接提取笔记 ID
-        使用 /explore/([^?]+) 正则，与 xhs.js 的 extractNoteInfo 保持一致
+        从 explore 或 discovery/item 页面链接提取笔记 ID
         """
         match = self.NOTE_ID_REGEX.search(url)
         if not match:
@@ -106,13 +105,18 @@ class XHSExtractor:
         initial_state = self.parse_initial_state(html)
         note_obj = self.extract_note_object(initial_state, "")
         title = (note_obj.get("title") or "").strip()
-        topic = (note_obj.get("desc").replace("[话题]#", "") or "").strip()
+        topic = (note_obj.get("desc") or "").replace("[话题]#", "").strip()
         try:
-            video_id_value = note_obj["video"]["media"]["videoId"]
+            media_obj = note_obj["video"]["media"]
+            video_id_value = media_obj.get("videoId")
+            if video_id_value is None:
+                video_id_value = media_obj.get("video", {}).get("videoId")
+            if video_id_value is None:
+                raise KeyError("videoId")
         except KeyError as exc:
-            raise KeyError("未找到 video.media.video.videoId") from exc
+            raise KeyError("未找到 video.media.videoId 或 video.media.video.videoId") from exc
         try:
-            stream_obj = note_obj["video"]["media"]["stream"]
+            stream_obj = media_obj["stream"]
         except KeyError as exc:
             raise KeyError("未找到 video.media.stream") from exc
         

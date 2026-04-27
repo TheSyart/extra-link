@@ -58,7 +58,8 @@ class TestXHSExtractor(unittest.TestCase):
         self.ex.fetch_html = lambda _: MOCK_HTML
         url = "https://www.xiaohongshu.com/explore/ABC123"
         result = self.ex.extract(url)
-        self.assertEqual(result.title, "示例视频标题 描述文本")
+        self.assertEqual(result.title, "示例视频标题")
+        self.assertEqual(result.topic, "描述文本")
         self.assertEqual(result.videoId, 137711903817440140)
         self.assertEqual(result.url, "http://example.com/1.mp4")
 
@@ -68,9 +69,14 @@ class TestXHSExtractor(unittest.TestCase):
         self.ex.fetch_html = lambda _: MOCK_HTML
         short_url = "http://xhslink.com/o/AVOkbcCmeab"
         result = self.ex.extract(short_url)
-        self.assertEqual(result.title, "示例视频标题 描述文本")
+        self.assertEqual(result.title, "示例视频标题")
+        self.assertEqual(result.topic, "描述文本")
         self.assertEqual(result.videoId, 137711903817440140)
         self.assertEqual(result.url, "http://example.com/1.mp4")
+
+    def test_discovery_item_url_is_supported(self):
+        url = "https://www.xiaohongshu.com/discovery/item/ABC123?source=webshare"
+        self.assertEqual(self.ex.extract_note_id(url), "ABC123")
 
 
 if __name__ == "__main__":

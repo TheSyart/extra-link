@@ -151,6 +151,11 @@ QUEUE_NAME=video-parse
 WORKER_NUM=4
 EXTRA_CALLBACK_URL=http://your-callback-url
 
+# 内置队列 Redis 后端（可选；不配置则使用服务内存队列）
+REDIS_URL=redis://localhost:6379/0
+INTERNAL_QUEUE_NAME=extra-link
+QUEUE_RESULT_TTL=86400
+
 # B站高清晰度视频（可选）
 SESSDATA=your_bilibili_sessdata
 ```
@@ -172,6 +177,10 @@ uvicorn server:app --host 0.0.0.0 --port 8000 --workers 4
 ```bash
 python server.py
 ```
+
+API 服务启动后也会自动启动内置队列 worker。调用方可以通过 `POST /api/queue/parse` 提交异步解析任务，并在请求中提供 `callbackUrl`，任务完成后服务会主动 POST 解析结果到该地址。
+
+不配置 `REDIS_URL` 时，队列由当前服务进程内存实现；配置 `REDIS_URL` 后，队列任务会写入 Redis，适合多进程或独立 worker 部署。
 
 服务默认运行在 `http://127.0.0.1:8000`
 API 文档地址：`http://127.0.0.1:8000/docs`
@@ -276,6 +285,64 @@ Extra-Link/
   "url": "https://www.douyin.com/aweme/v1/play/...",
   "rawUrl": "https://v.douyin.com/iFV...",
   "resource": "douyin"
+}
+```
+
+### 异步队列解析
+
+**接口地址**: `POST /api/queue/parse`
+
+**描述**: 提交解析任务到队列。调用方必须提供 `callbackUrl`，服务解析完成后会主动回调该地址。
+
+#### 请求参数 (Request)
+
+| 字段名 | 类型 | 必选 | 描述 |
+| :--- | :--- | :--- | :--- |
+| `input` | `string` | 是 | 包含视频链接的文本 |
+| `callbackUrl` | `string` | 是 | 任务完成后的 HTTP 回调地址 |
+| `taskId` | `string` | 否 | 调用方自定义任务 ID；不传则服务自动生成 |
+| `metadata` | `object` | 否 | 透传元数据，回调时原样返回 |
+
+`callbackUrl` 也兼容 `feedbackUrl`、`returnUrl`、`callback_url`、`return_url` 字段名。
+
+**示例**:
+```json
+{
+  "input": "https://www.bilibili.com/video/BVxxx",
+  "callbackUrl": "https://example.com/video-parse/callback",
+  "taskId": "task-001",
+  "metadata": {
+    "traceId": "trace-001"
+  }
+}
+```
+
+#### 提交响应
+
+```json
+{
+  "taskId": "task-001",
+  "status": "queued",
+  "queue": "memory"
+}
+```
+
+#### 回调数据
+
+```json
+{
+  "taskId": "task-001",
+  "status": "success",
+  "rawUrl": "https://www.bilibili.com/video/BVxxx",
+  "url": "https://...",
+  "title": "视频标题",
+  "topic": "视频描述或话题",
+  "videoId": "BVxxx",
+  "source": "bilibili",
+  "error": null,
+  "metadata": {
+    "traceId": "trace-001"
+  }
 }
 ```
 
